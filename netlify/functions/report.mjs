@@ -11,22 +11,17 @@ const MOST_PER_DAY = 20;
 
 const answer = (status, message) => new Response(JSON.stringify({ message }), { status, headers: { "content-type": "application/json" } });
 
-let refusal = "";     // why LootLocker said no
-
 async function lootlocker(token, path, body) {
   const response = await fetch(API + path, {
     method: body ? "POST" : "GET",
-    headers: { "x-session-token": token, "LL-Version": "2021-03-01", "content-type": "application/json", accept: "application/json", "user-agent": "site-monk-reports/1.0" },
+    headers: { "x-session-token": token, "LL-Version": "2021-03-01", "content-type": "application/json" },
     body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(6000),
   });
-  if (response.status === 401 || response.status === 403) {
-    console.error("LootLocker", response.status, response.headers.get("server"), (await response.text()).slice(0, 300));
-    refusal = `${response.status} ${response.headers.get("server")} ${response.headers.get("content-type")}`;
-    return null;
-  }
+  if (response.status === 401 || response.status === 403) return null;
   if (!response.ok) throw new Error(`LootLocker ${response.status}`);
-  return (await response.json()).info?.[0] ?? null;
+  const { info } = await response.json();     // one player when it is about yourself, a list when it is about others
+  return (Array.isArray(info) ? info[0] : info) ?? null;
 }
 
 // No markdown, links or mentions from a player's name.
@@ -61,7 +56,7 @@ export default async (request) => {
 
   try {
     const from = await lootlocker(report.token, "player/hazy-hammock/v1/info");
-    if (!from) return answer(401, `Not logged in (${refusal})`);
+    if (!from) return answer(401, "Not logged in");
     // A game that could not prove who it is has no account here, and only gets the name that it shows.
     const about = report.player ? await lootlocker(report.token, "player/hazy-hammock/v1/info", { player_id: [report.player], player_legacy_id: [], player_public_uid: [] }) : null;
     if (report.player && !about) return answer(422, "No such player");
