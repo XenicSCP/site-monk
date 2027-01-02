@@ -4,8 +4,11 @@
 import PRICES from "./prices.mjs";
 
 export { PRICES };
-const { gear, loot, cosmetics, packs } = PRICES;
+const { gear, loot, cosmetics, rewards, packs } = PRICES;
 const slotOf = Object.fromEntries(Object.entries(cosmetics).flatMap(([slot, all]) => Object.keys(all).map((id) => [id, slot])));
+const rewardSlot = Object.fromEntries(Object.entries(rewards).flatMap(([slot, all]) => all.map((id) => [id, slot])));
+const placeOf = { ...slotOf, ...rewardSlot };       // where each cosmetic is worn, bought or given
+const inPlace = (slot) => [...Object.keys(cosmetics[slot] ?? {}), ...(rewards[slot] ?? [])];
 const own = (table, key) => Object.hasOwn(table, key);
 
 export const MOST_OPS = 100;
@@ -43,11 +46,11 @@ export function apply(doc, op, now = Date.now()) {
     case "back": if (!own(gear, kind) || !take("r." + kind)) return false; add(doc, kind, 1); return true;                       // and out of it
     case "get": if (!own(slotOf, kind) || count(doc, "c." + kind) || !pay(cosmetics[slotOf[kind]][kind])) return false; add(doc, "c." + kind, 1); return true;
     case "wear":
-      if (!own(slotOf, kind) || !count(doc, "c." + kind)) return false;
-      for (const id of Object.keys(cosmetics[slotOf[kind]])) delete doc.have["w." + id];
+      if (!own(placeOf, kind) || !count(doc, "c." + kind)) return false;
+      for (const id of inPlace(placeOf[kind])) delete doc.have["w." + id];
       doc.have["w." + kind] = 1;
       return true;
-    case "bare": if (!own(slotOf, kind)) return false; delete doc.have["w." + kind]; return true;
+    case "bare": if (!own(placeOf, kind)) return false; delete doc.have["w." + kind]; return true;
     default: return false;
   }
 }
@@ -103,6 +106,28 @@ export async function play({ store, importOld, now = Date.now }, player, batch, 
       return doc;
     });
     if (!moved) return { ...view(doc), refused };
+  }
+  throw new Error("Too busy");
+}
+
+/** Gives a player a reward that is not for sale, once. They must have been here before, so that what they had is not lost. */
+export async function give({ store }, playerId, id) {
+  if (!own(rewardSlot, id)) throw new Error("Not a reward: " + id);
+  let key = playerKey(playerId);
+  for (let i = 0; i < 3; i++) {
+    let moved = null, missing = false;
+    await change(store, key, (doc) => {
+      moved = null; missing = !doc;
+      if (!doc) return null;
+      if (doc.movedTo) { moved = doc.movedTo; return null; }
+      if (count(doc, "c." + id)) return null;
+      doc.have["c." + id] = 1;
+      doc.version++;
+      return doc;
+    });
+    if (missing) return false;
+    if (!moved) return true;
+    key = moved;
   }
   throw new Error("Too busy");
 }

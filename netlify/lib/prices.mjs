@@ -9,5 +9,7 @@ export default {
     "neck": { "bow": 200, "tie": 250, "scarf": 300, "chain": 1200 },
     "back": { "cape": 1000, "wings": 2000, "jetpack": 1500 }
   },
+  // Not for coins: the bank gives these itself. "boost" is for who boosts the Discord server, see boost.mjs.
+  "rewards": { "hat": ["boost"] },
   "packs": { "coins_1000": 1000, "coins_2750": 2750, "coins_6000": 6000, "coins_13000": 13000 }
 };
