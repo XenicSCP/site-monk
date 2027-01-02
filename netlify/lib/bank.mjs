@@ -1,10 +1,9 @@
 // The bank behind the game: coins, stash and cosmetics of every player. A game only says WHAT happened ("bought a knife").
 // What that costs, and whether it is possible, is decided here, so a modified game can not make coins or things up.
 // What this can not see is the round itself. A game could claim loot that nobody carried out, so that has limits.
-import { readFileSync } from "node:fs";
+import PRICES from "./prices.mjs";
 
-const load = () => JSON.parse(readFileSync(new URL("./prices.json", import.meta.url)));
-export const PRICES = load();
+export { PRICES };
 const { gear, loot, cosmetics, packs } = PRICES;
 const slotOf = Object.fromEntries(Object.entries(cosmetics).flatMap(([slot, all]) => Object.keys(all).map((id) => [id, slot])));
 const own = (table, key) => Object.hasOwn(table, key);
