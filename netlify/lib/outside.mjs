@@ -25,11 +25,15 @@ export async function whoIs(token) {
   return /^[0-9A-Za-z]{26}$/.test(one?.id ?? "") ? { id: one.id, since: Date.parse(one.created_at), token } : null;
 }
 
+// Only happens once for each player. So when an answer makes no sense this fails, and the game asks again later, instead
+// of starting with nothing.
 async function importOld(player) {
-  if (!(player.since < OLD_UNTIL)) return {};
-  const answer = await lootlocker(player.token, "metadata/source/self/id/self?key=vault");
-  const entry = answer?.entry ?? answer?.entries?.find((e) => e.key === "vault");
-  if (answer && !entry) console.warn("No old vault in", Object.keys(answer).join());
+  if (!Number.isFinite(player.since)) throw new Error("LootLocker does not say how old the account is");
+  if (player.since >= OLD_UNTIL) return {};
+  const answer = await lootlocker(player.token, "metadata/source/self/id/self?key=vault&ignore_files=false");
+  if (!answer) return {};
+  const entry = answer.entry ?? (Array.isArray(answer.entries) ? answer.entries.find((e) => e.key === "vault") ?? null : undefined);
+  if (entry === undefined || entry && typeof entry.value !== "string") throw new Error("LootLocker's answer about the old vault has " + Object.keys(answer).join());
   return oldVault(entry?.value);
 }
 
