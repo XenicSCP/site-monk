@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { LIMITS, PRICES, apply, claim, fresh, oldVault, play } from "../netlify/lib/bank.mjs";
+import { oldEntry } from "../netlify/lib/outside.mjs";
 
 // Netlify's storage, in memory, with the same conditional writes.
 function memory() {
@@ -94,3 +95,11 @@ test("another Meta account on the same headset has its own things", async () => 
 });
 test("a batch sent again after the move does not count twice", async () => { const w = make({ A: { $: 1000 } }); await play(w, A, "aaaaaaaa", ["buy knife"]); await claim(w, A, "1", "proof1"); assert.deepEqual(has(await play(w, A, "aaaaaaaa", ["buy knife"])), { $: 700, knife: 1 }); });
 test("every pack has coins", () => { for (const n of Object.values(PRICES.packs)) assert(Number.isInteger(n) && n > 0); });
+
+test("LootLocker's answers about the old vault", () => {
+  assert.equal(oldEntry({ entries: null, pagination: { total: 0 } }), undefined);
+  assert.equal(oldEntry({ entries: [{ key: "vault", value: "3;a;$=5" }], pagination: { total: 1 } }), "3;a;$=5");
+  assert.throws(() => oldEntry({ entries: null }));
+  assert.throws(() => oldEntry({ message: "slow down" }));
+  assert.throws(() => oldEntry({ entries: [{ key: "vault", value: 5 }] }));
+});
